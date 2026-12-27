@@ -1,3 +1,4 @@
+import PpmWeeklyChart from '../components/PpmWeeklyChart'
 import {useEffect,useState} from 'react'
 import {Link,useOutletContext} from 'react-router-dom'
 import {supabase} from '../lib/supabaseClient'
@@ -101,6 +102,8 @@ export default function Dashboard(){
     <div><span>{en}<small>{ar}</small></span><strong>{val}</strong><em>{val===0||val==='—'||val==='…'?'—':'Live'} <small>بيانات حية</small></em></div>
    </div>)}
   </div>
+
+  {organizationId && !loading && !error && data.canPpm && <PpmWeeklyChart organizationId={organizationId} rpc="bf_med_ppm_dashboard_weeks"/>}
 
   {!loading&&!error&&(data.canWork||data.canPpm)&&<div className="bafm-dashboard-grid">
    {data.canWork&&<div className="bafm-panel bafm-work-panel">
