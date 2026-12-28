@@ -43,7 +43,9 @@ export default function PPMDetails(){
  const planProcedure=kind==='plan'?data?.procedures.find(p=>p.id===row?.procedure_id):null
  const linkedPlan=kind==='procedure'?data?.plans.find(p=>p.id===routeState?.linkedPlanId&&p.procedure_id===id):null
  const deskAsset=ppmDeskAsset||row?.asset_id||linkedPlan?.asset_id
- const backToDesk=deskAsset?'/ppm?asset='+encodeURIComponent(deskAsset):'/ppm'
+ const scheduleReturn=kind==='job'&&typeof routeState?.scheduleReturn==='string'
+  &&routeState.scheduleReturn.startsWith('/ppm?tab=jobs&')?routeState.scheduleReturn:null
+ const backToDesk=scheduleReturn||(deskAsset?'/ppm?asset='+encodeURIComponent(deskAsset):'/ppm')
 
  const manager=row&&can('ppm.manage',row.organization_id),approver=row&&can('ppm.approve',row.organization_id)
  const executor=row&&can('ppm.execute',row.organization_id)&&row.assigned_to===user?.id

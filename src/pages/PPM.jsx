@@ -1,3 +1,5 @@
+import PpmWeekSchedule from '../components/PpmWeekSchedule'
+import {isoWeek,weeksInYear,scheduleInPeriod} from '../lib/ppmWeekCalendar'
 import CompanyField from '../components/CompanyField'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Link,useLocation,useNavigate,useOutletContext} from 'react-router-dom'
@@ -21,7 +23,8 @@ const workflowSteps=[
 export default function PPM(){
  const {can}=useAuth(),{t,lang}=useLanguage(),navigate=useNavigate()
  const location=useLocation()
- const deskAsset=new URLSearchParams(location.search).get('asset')||''
+ const scheduleParams=new URLSearchParams(location.search)
+ const deskAsset=scheduleParams.get('asset')||''
  const saving=useRef(false)
  const [deskForm,setDeskForm]=useState(false)
  const openDeskAsset=(id,{replace=false}={})=>{
@@ -36,8 +39,15 @@ export default function PPM(){
  const initializedAsset=useRef(null)
  const [showOem,setShowOem]=useState(false)
  const [data,setData]=useState(null),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState(false)
- const [year,setYear]=useState(new Date().getFullYear()),[month,setMonth]=useState(0)
- const [tab,setTab]=useState('desk'),[form,setForm]=useState(blankProcedure),[open,setOpen]=useState(false),[query,setQuery]=useState(''),[filter,setFilter]=useState('')
+ const currentYear=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric'}).format(new Date()))
+ const [year,setYear]=useState(()=>{
+  const value=Number(scheduleParams.get('year'))
+  return Number.isInteger(value)&&value>=1900&&value<=2200?value:currentYear
+ })
+ const [month,setMonth]=useState(()=>Math.min(12,Math.max(0,Math.trunc(Number(scheduleParams.get('month')))||0)))
+ const [week,setWeek]=useState(()=>Math.min(weeksInYear(year).length,Math.max(0,Math.trunc(Number(scheduleParams.get('week')))||0)))
+ const [scheduleMode,setScheduleMode]=useState(scheduleParams.get('mode')==='month'?'month':'week')
+ const [tab,setTab]=useState(scheduleParams.get('tab')==='jobs'?'jobs':'desk'),[form,setForm]=useState(blankProcedure),[open,setOpen]=useState(false),[query,setQuery]=useState(''),[filter,setFilter]=useState('')
  useEffect(()=>{
   if(new URLSearchParams(location.search).get('tab')!=='plans')return
   setTab('plans');setQuery('');setFilter('')
@@ -90,9 +100,9 @@ export default function PPM(){
  })
  const rows=useMemo(()=>{
   if(['desk','device'].includes(tab))return []
-  const source=tab==='procedures'?procedures:tab==='plans'?plans:jobs
-  return source.filter(x=>(tab!=='jobs'||(x.due_date?.startsWith(String(year))&&(!month||Number(x.due_date.slice(5,7))===month)))&&(!filter||x.status===filter)&&(!query||Object.values(x).some(v=>typeof v==='string'&&v.toLowerCase().includes(query.toLowerCase()))))
- },[data,tab,query,filter,year,month])
+  const source=tab==='procedures'?procedures:tab==='plans'?plans:jobs.filter(job=>!companyId||job.organization_id===companyId)
+  return source.filter(x=>(tab!=='jobs'||scheduleInPeriod(x.due_date,year,scheduleMode,scheduleMode==='week'?week:month))&&(!filter||x.status===filter)&&(!query||Object.values(x).some(v=>typeof v==='string'&&v.toLowerCase().includes(query.toLowerCase()))))
+ },[data,tab,query,filter,year,month,week,scheduleMode,companyId])
  const startDeskPlan=(asset,procedureId,values={})=>{
   setDeskForm(true)
   setShowOem(false)
@@ -145,17 +155,26 @@ export default function PPM(){
  }
  const selectTab=next=>{setTab(next);setFilter('');setQuery('')}
  const canManage=can('ppm.manage')
+ const scheduleReturn='/ppm?'+new URLSearchParams({tab:'jobs',year:String(year),mode:scheduleMode,week:String(week),month:String(month)}).toString()
  const columns=[
-  {key:'code',label:t(tab==='jobs'?'jobNumber':tab==='plans'?'planCode':'procedureCode'),render:x=><Link to={'/ppm/'+(tab==='procedures'?'procedure':tab==='plans'?'plan':'job')+'/'+x.id}>{x.code||x.job_number}</Link>},
+  {key:'code',label:t(tab==='jobs'?'jobNumber':tab==='plans'?'planCode':'procedureCode'),render:x=><Link state={tab==='jobs'?{scheduleReturn}:undefined} to={'/ppm/'+(tab==='procedures'?'procedure':tab==='plans'?'plan':'job')+'/'+x.id}>{x.code||x.job_number}</Link>},
   {key:'name',label:t(tab==='procedures'?'procedure':tab==='plans'?'asset':'plan'),render:x=>tab==='procedures'?name(x):tab==='plans'?(data?.assets.find(a=>a.id===x.asset_id)?.asset_tag||'—'):(data?.plans.find(p=>p.id===x.plan_id)?.code||'—')},
   {key:'frequency',label:t(tab==='jobs'?'dueDate':'frequency'),render:x=>tab==='jobs'?x.due_date:t(x.frequency)},
+  ...(tab==='jobs'?[{key:'week',label:L('الأسبوع','Week'),render:x=>{
+   const item=isoWeek(x.due_date)
+   return item?<bdi>{item.year} · {item.label}</bdi>:'—'
+  }}]:[]),
   {key:'status',label:t('status'),render:x=><Status value={x.status}/>},
-  {key:'actions',label:t('actions'),render:x=><div className="row-actions"><Link className="btn xs secondary" to={'/ppm/'+(tab==='procedures'?'procedure':tab==='plans'?'plan':'job')+'/'+x.id}>{t('details')}</Link>
+
+  {key:'actions',label:t('actions'),render:x=><div className="row-actions"><Link className="btn xs secondary" state={tab==='jobs'?{scheduleReturn}:undefined} to={'/ppm/'+(tab==='procedures'?'procedure':tab==='plans'?'plan':'job')+'/'+x.id}>{t('details')}</Link>
    {tab==='plans'&&can('ppm.manage',x.organization_id)&&x.status==='draft'&&procedures.some(p=>p.id===x.procedure_id&&p.status==='approved')&&<button className="btn xs primary" disabled={busy} onClick={()=>run('plan',x.id,'activate')}>{t('activate')}</button>}
    </div>}
  ]
  const today=new Date().toISOString().slice(0,10)
- const annual=jobs.filter(j=>j.due_date?.startsWith(String(year)))
+ const scopedJobs=jobs.filter(job=>!companyId||job.organization_id===companyId)
+ const annual=scopedJobs.filter(job=>scheduleInPeriod(job.due_date,year,scheduleMode))
+ const weeks=weeksInYear(year)
+ const monthName=(index,format='long')=>new Intl.DateTimeFormat(lang,{month:format,timeZone:'UTC'}).format(new Date(Date.UTC(year,index,1)))
  return <section className="facility-module">
   <div className="page-head"><h1>{t('ppm')}</h1><div className="row-actions"><button className="btn secondary" onClick={load}>{t('refresh')}</button>{canManage&&['procedures','plans'].includes(tab)&&<button className="btn primary" onClick={start}>{t(tab==='procedures'?'newProcedure':'newPlan')}</button>}</div></div>
   <Notice error={open?'':error} success={success}/>
@@ -178,7 +197,17 @@ export default function PPM(){
   </div>
   {tab==='desk'&&(data?<PreventiveAssetDesk data={data} companyId={companyId} assetId={deskAsset}
    onAsset={openDeskAsset} canPlan={asset=>can('ppm.manage',asset.organization_id)} matchingProcedures={matchingProcedures} onCreatePlan={startDeskPlan}/>:!error&&<p role="status">{t('loading')}</p>)}
-   {tab==='jobs'&&<div className="facility-panel"><div className="filter-grid"><Field label={t('year')}><Select value={String(year)} onChange={v=>{setYear(Number(v));setMonth(0)}} options={[year-1,year,year+1].map(v=>({value:String(v),label:String(v)}))}/></Field><Field label={t('month')}><Select value={String(month)} onChange={v=>setMonth(Number(v))} options={[{value:'0',label:t('all')},...Array.from({length:12},(_,i)=>({value:String(i+1),label:new Date(2026,i,1).toLocaleString(lang,{month:'long'})}))]}/></Field></div><div className="stats-grid facility-stats">{Array.from({length:12},(_,i)=><button type="button" key={i} className={'stat-card '+(month===i+1?'active':'')} onClick={()=>setMonth(month===i+1?0:i+1)}><span>{new Date(2026,i,1).toLocaleString(lang,{month:'short'})}</span><strong>{annual.filter(j=>Number(j.due_date.slice(5,7))===i+1).length}</strong></button>)}</div></div>}
+  {tab==='jobs'&&<div className="facility-panel">
+   <div className="filter-grid">
+    <Field label={t('year')}><Select value={String(year)} onChange={v=>{setYear(Number(v));setMonth(0);setWeek(0)}} options={[year-1,year,year+1].map(v=>({value:String(v),label:String(v)}))}/></Field>
+    <Field label={L('طريقة عرض الجدول','Schedule view')}><Select value={scheduleMode} onChange={v=>{setScheduleMode(v);setWeek(0);setMonth(0)}} options={[{value:'week',label:L('الأسابيع','Weeks')},{value:'month',label:L('الشهور','Months')}]}/></Field>
+    {scheduleMode==='week'?<Field label={L('الأسبوع','Week')}><Select value={String(week)} onChange={v=>setWeek(Number(v))} options={[{value:'0',label:t('all')},...weeks.map(w=>({value:String(w.week),label:w.label+' · '+w.start+' — '+w.end}))]}/></Field>:<Field label={t('month')}><Select value={String(month)} onChange={v=>setMonth(Number(v))} options={[{value:'0',label:t('all')},...Array.from({length:12},(_,i)=>({value:String(i+1),label:monthName(i)}))]}/></Field>}
+   </div>
+   {scheduleMode==='week'
+    ?<PpmWeekSchedule year={year} week={week} onSelect={setWeek} jobs={scopedJobs}
+      visibleJobs={rows} scheduleReturn={scheduleReturn} loaded={!!data}/>
+    :<div className="stats-grid facility-stats">{Array.from({length:12},(_,i)=><button type="button" key={i} className={'stat-card '+(month===i+1?'active':'')} aria-pressed={month===i+1} onClick={()=>setMonth(month===i+1?0:i+1)}><span>{monthName(i,'short')}</span><strong>{annual.filter(j=>Number(j.due_date.slice(5,7))===i+1).length}</strong></button>)}</div>}
+  </div>}
   {tab==='jobs'&&<div className="stats-grid facility-stats">{[['ppmJobs',annual.length],['scheduled',annual.filter(x=>x.status==='scheduled').length],['completed',annual.filter(x=>['completed','approved','closed'].includes(x.status)).length],['closed',annual.filter(x=>x.status==='closed').length]].map(([key,value])=><div className="stat-card" key={key}><span>{t(key)}</span><strong>{value}</strong></div>)}</div>}
   {tab==='device'?(data?<GuidedDevicePPM data={data} lang={lang}/>:!error&&<p>{t('loading')}</p>):tab!=='desk'&&<>
    <div className="facility-panel filter-grid"><Field label={t('search')}><input value={query} onChange={e=>setQuery(e.target.value)}/></Field><Field label={t('status')}><Select value={filter} onChange={setFilter} options={[{value:'',label:t('all')},...(tab==='procedures'?['draft','approved','archived']:tab==='plans'?['draft','active','paused','archived']:['scheduled','assigned','in_progress','completed','approved','closed','cancelled']).map(v=>({value:v,label:t(v)}))]}/></Field></div>
