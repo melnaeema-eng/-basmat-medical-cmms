@@ -85,7 +85,7 @@ export function exportXlsx(report,columns,labels,title){
  download(zip(files),fileName(title||'BAMM_Report','xlsx'))
 }
 
-const reportLogo=()=>new URL('/medical-report-logo.png',window.location.origin).href
+const reportLogo=()=>new URL('/bamm-mark.svg',window.location.origin).href
 
 function human(v){
  if(v===null||v===undefined||v==='') return '—'

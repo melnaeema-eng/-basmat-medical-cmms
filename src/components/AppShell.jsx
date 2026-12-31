@@ -157,7 +157,7 @@ export default function AppShell(){
    <div className="bafm-logo-block dual-branding">
     <div className="dual-brand-row">
      <div className="dual-brand-primary">
-      <img src="/bafm-logo.png" alt="Basmat Alnawabigh"/>
+      <img src="/bamm-mark.svg" alt="BAMM" style={{width:54,height:54}}/>
       <span>Basmat Alnawabigh</span>
      </div>
      {activeOrganization&&<div className="dual-brand-divider">×</div>}

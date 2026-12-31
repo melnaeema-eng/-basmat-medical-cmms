@@ -1,3 +1,4 @@
+import './ManagementReports.css'
 import CompanyField from '../components/CompanyField'
 import OwnerBrand from '../components/OwnerBrand'
 import {useEffect,useMemo,useState} from 'react'
@@ -67,7 +68,7 @@ export default function ManagementReports({capabilities}){
   }
  }
  const exportData=async(kind)=>{
-  if(!applied||!capabilities?.organizations?.some(o=>o.id===applied.organization_id&&o.can_export))return
+  if(!applied||!canExport)return
   setExporting(true);setProgress(0);setError('')
   try{
    const data=await reportExport(applied,section,setProgress)
@@ -89,10 +90,10 @@ export default function ManagementReports({capabilities}){
   ['reportCreated',totals.work_orders],['reportOpen',totals.open_work_orders],['reportClosed',totals.closed_work_orders],
   ['reportSla',totals.sla_breached],['reportDue',totals.ppm_due],
   ['reportCompliance',percentage(totals.ppm_closed,totals.ppm_due)===null?'—':percentage(totals.ppm_closed,totals.ppm_due)+'%'],
-  ['reportLabor',((Number(totals.labor_minutes)||0)/60).toLocaleString(lang,{maximumFractionDigits:1})+' '+t('reportHours')]
+  ['reportLabor',((Number(totals.labor_minutes)||0)/60).toLocaleString("en-US",{maximumFractionDigits:1})+' '+t('reportHours')]
  ]:[]
  const rows=section==='overview'?[]:result?.rows||[]
- const canExport=!!capabilities?.organizations?.some(o=>o.id===applied?.organization_id&&o.can_export)
+ const canExport=!!(capabilities??scopes)?.organizations?.some(o=>o.id===applied?.organization_id&&o.can_export===true)
  const printCurrent=()=>{
   if(!result||!applied)return
   const cols=section==='overview'?Object.keys(result.totals||{}).filter(k=>k!=='report_limitations'):displayCols
@@ -127,12 +128,12 @@ export default function ManagementReports({capabilities}){
   <div className="row-actions" style={{flexWrap:'wrap'}}>
    {reportSections.map(key=><button type="button" key={key} className={'btn '+(section===key?'primary':'secondary')} onClick={()=>changeSection(key)}>{t(labels[key])}</button>)}
   </div>
-  {result&&<div className="facility-panel">
-   <div className="page-head"><div><h2>{title}</h2><p className="muted">{applied.start_date} — {applied.end_date} · {t('reportGenerated')}: {displayReportValue(result.generated_at,'generated_at',lang)}</p></div>
+  {result&&<div className="facility-panel bamm-result">
+   <div className="page-head"><div><h2>{title}</h2><p className="muted"><bdi dir="ltr">{applied.start_date} — {applied.end_date}</bdi> · {t('reportGenerated')}: {displayReportValue(result.generated_at,'generated_at',lang)}</p></div>
     <div className="row-actions">
-     <button type="button" className="btn primary" disabled={busy} onClick={printCurrent}>{t('reportPrint')}</button>
+     <button type="button" className="btn primary" disabled={busy||exporting} onClick={canExport&&result.has_more?()=>exportData('pdf'):printCurrent}>{t('reportExportPDF')}</button>
      <button type="button" className="btn primary" disabled={exporting||busy||!canExport} title={!canExport?t('reportExportPermission'):''} onClick={()=>exportData('xlsx')}>{t('reportExportExcel')}</button>
-     <button type="button" className="btn primary" disabled={exporting||busy||!canExport} title={!canExport?t('reportExportPermission'):''} onClick={()=>exportData('pdf')}>{t('reportExportPDF')}</button>
+     {canExport&&result.has_more&&<button type="button" className="btn secondary" disabled={busy||exporting} onClick={printCurrent}>{lang==='ar'?'طباعة الصفحة الحالية':'Print current page'}</button>}
     </div>
    </div>
    {exporting&&<p role="status">{t('reportExporting')} {progress} {t('reportRows')}</p>}
@@ -154,8 +155,8 @@ export default function ManagementReports({capabilities}){
     </table></div>
    </div>}
    {section==='overview'?<>
-    <div className="stats-grid facility-stats">{cards.map(([key,value])=><div className="stat-card" key={key}><span>{t(key)}</span><strong>{formatValue(value,lang)}</strong></div>)}</div>
-    <div className="facility-panel"><h3>{t('reportOverview')}</h3>
+    <div className="bamm-kpis">{cards.map(([key,value])=><div className="bamm-kpi" key={key}><span>{t(key)}</span><strong>{formatValue(value,lang)}</strong></div>)}</div>
+    <div className="bamm-details"><h3>{lang==='ar'?'تفاصيل المؤشرات':'Metric details'}</h3>
      {Object.entries(totals).filter(([key])=>key!=='report_limitations').map(([key,value])=><div className="row-actions" key={key} style={{justifyContent:'space-between',padding:'6px 0'}}><span>{label(key)}</span><strong>{formatValue(value,lang)}</strong></div>)}
     </div>
    </>:<>

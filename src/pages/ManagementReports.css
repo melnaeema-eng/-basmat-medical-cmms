@@ -1,0 +1,27 @@
+.bamm-result { container-type:inline-size }
+.bamm-result .page-head { flex-wrap:wrap; gap:10px }
+.bamm-result .page-head .row-actions { flex-wrap:wrap; gap:8px }
+.bamm-kpis { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:10px }
+.bamm-kpi {
+ grid-column:span 3; display:grid; align-content:start; gap:4px;
+ background:#fff; border:1px solid #dae3ed; border-radius:12px;
+ padding:12px 14px; color:#43566c; font-size:14px; line-height:1.5;
+ overflow-wrap:anywhere; break-inside:avoid
+}
+.bamm-kpi:nth-child(n+5) { grid-column:span 4 }
+.bamm-kpi strong { font-size:24px; line-height:1.3; font-variant-numeric:tabular-nums; color:#0b2946 }
+.bamm-details { margin-block-start:16px }
+.bamm-details h3 { margin:0 0 6px; font-size:16px }
+.bamm-details .row-actions { border-block-start:1px solid #e4eaf1; break-inside:avoid }
+@container (max-width:720px) {
+ .bamm-kpis .bamm-kpi { grid-column:span 6 }
+ .bamm-kpis .bamm-kpi:last-child { grid-column:1/-1 }
+}
+@container (max-width:315px) {
+ .bamm-kpis .bamm-kpi { grid-column:1/-1 }
+}
+@media print {
+ .bamm-result { container-type:normal }
+ .bamm-result .page-head .row-actions { display:none!important }
+ .bamm-details .row-actions { display:flex!important }
+}
