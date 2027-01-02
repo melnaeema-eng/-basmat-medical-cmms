@@ -1,0 +1,3 @@
+# Revalidate the app shell and static files after every deployment.
+/*
+  Cache-Control: no-cache, max-age=0, must-revalidate
