@@ -44,7 +44,7 @@ export default function Documents(){
   let org=null
   try{const {data:row}=await supabase.from('bf_organizations').select('id,name,name_ar,name_en,code,logo_url').eq('id',d.organization_id).maybeSingle();org=row||null}catch(_){org=null}
   const orgName=reportLang==='ar'?(org?.name_ar||org?.name||org?.name_en||'Organization'):(org?.name_en||org?.name||org?.name_ar||'Organization')
-  const basmatLogo=window.location.origin+'/bafm-logo.png'
+  const basmatLogo=window.location.origin+'/bamm-mark.svg'
   const orgLogo=ownerLogoSource(org?.logo_url)||(org?.code==='ORG-0001'?basmatLogo:'')
   const ownerIdentity=await loadOwnerIdentity({organizationId:d.organization_id,clientId:snap.client_id,siteId:snap.site_id,assetId:snap.asset_id,contractId:snap.contract_id,workOrderId:d.entity_type==='work_order'?d.entity_id:snap.source_entity_type==='work_order'?snap.source_entity_id:undefined,ppmJobId:d.entity_type==='ppm_job'?d.entity_id:snap.source_entity_type==='ppm_job'?snap.source_entity_id:undefined}).catch(()=>null)
   const ownerLogo=ownerLogoSource(ownerIdentity?.logo_url)
